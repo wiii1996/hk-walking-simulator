@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>香港行路模擬器 — Walking Simulator HK</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <div id="app" class="app-shell" data-state="idle">
+    <!-- Top HUD -->
+    <header id="hud" class="hud-bar" aria-label="遊戲狀態列">
+      <div class="hud-top-row">
+        <div id="hud-stage" class="hud-stage">準備出街行路</div>
+        <div class="hud-actions">
+          <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false" title="開關音效">🔊 聲</button>
+          <button id="btn-toggle-ads" type="button" class="hud-btn hud-btn-accent" aria-expanded="false" aria-controls="drawer-ads">💰 廣告透視</button>
+        </div>
+      </div>
+      <div class="hud-meter-row">
+        <div id="hud-hp" class="hud-hp" aria-label="路人耐性 HP">
+          <span class="hp-label">耐性 HP</span>
+          <span class="hp-track" aria-hidden="true">
+            <span id="hud-hp-fill" class="hp-fill" style="width: 100%;"></span>
+          </span>
+          <span id="hud-hp-value" class="hp-value">100</span>
+        </div>
+        <div id="hud-score" class="hud-score">禮儀分 <strong>100</strong></div>
+      </div>
+    </header>
+
+    <!-- Main Stage Viewport -->
+    <main id="stage-wrap" class="stage-wrap">
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="480" height="640" aria-label="香港行路模擬器遊戲畫面"></canvas>
+
+        <!-- 1. Start Overlay -->
+        <section id="overlay-start" class="overlay-card overlay-poster" aria-label="開始畫面">
+          <div class="poster-tape">香港街頭實況模擬 ・ 第 1 輯</div>
+          <h1 class="poster-title">香港行路模擬器</h1>
+          <p class="poster-sub">一出地鐵閘門就即刻停低？睇下你行路有幾「強差人意」！</p>
+          <div class="badge-row">
+            <span class="fusion-badge">⚡ IG 廢Game 扣血</span>
+            <span class="fusion-badge">👀 《閱讀空氣》毒舌評分</span>
+          </div>
+          <ul class="rule-preview">
+            <li>🚇 <strong>第 1 關</strong>：出地鐵閘門即停陷阱</li>
+            <li>⬇️ <strong>第 2 關</strong>：地面方向箭嘴逆行</li>
+            <li>🧍 <strong>第 3 關</strong>：三人闊通道行中間擋路</li>
+            <li>📱 <strong>第 4 關</strong>：S 形低頭飄移行路</li>
+          </ul>
+          <p class="controls-hint">電腦：方向鍵 / WASD / 滑鼠拖曳 ｜ 手機：下方方向掣或觸控拖曳</p>
+          <button id="btn-start" type="button" class="cta-btn cta-primary">開始出街行路</button>
+        </section>
+
+        <!-- 2. Stage Clear Overlay -->
+        <section id="overlay-stage-clear" class="overlay-card overlay-compact hidden" aria-hidden="true" aria-label="過關結算">
+          <div class="stage-clear-kicker">本關完成</div>
+          <div id="stage-clear-grade" class="stage-clear-grade">S</div>
+          <h2 id="stage-clear-title" class="stage-clear-title">第 1 關過關</h2>
+          <p id="stage-clear-comment" class="stage-clear-comment">出閘行開幾步，模範乘客！</p>
+          <button id="btn-next-stage" type="button" class="cta-btn cta-primary">下一關 →</button>
+        </section>
+
+        <!-- 3. Revive Prompt Overlay (0 HP IG-ad hook + Non-blocking Skip) -->
+        <section id="overlay-revive" class="overlay-card overlay-warning hidden" aria-hidden="true" aria-label="耐性歸零續命提示">
+          <div class="warning-tag">⚠️ 路人耐性歸零 (0 HP)</div>
+          <h2 class="overlay-heading">全條街俾你激到爆血管！</h2>
+          <p id="revive-reason" class="overlay-body">你已經犯眾憎，不過可以選擇睇 3 秒廣告公關補血，或者厚面皮硬食負評繼續行埋落去。</p>
+          <div class="stack-actions">
+            <button id="btn-watch-revive" type="button" class="cta-btn cta-gold">📺 睇 3 秒廣告補血 +50 HP 續命</button>
+            <button id="btn-skip-revive" type="button" class="cta-btn cta-ghost">😤 厚面皮直接繼續行</button>
+          </div>
+        </section>
+
+        <!-- 4. End Result Verdict Overlay (《閱讀空氣》 Toxic Scorecard) -->
+        <section id="overlay-result" class="overlay-card overlay-result hidden" aria-hidden="true" aria-label="行路總評結果">
+          <div class="result-kicker">《閱讀空氣》香港街道總評</div>
+          <h2 id="verdict-title" class="verdict-title">「行路行得強差人意」</h2>
+          <p id="verdict-subtitle" class="verdict-subtitle"></p>
+
+          <div class="score-summary-box">
+            <div class="score-pill">
+              <span>禮儀總分</span>
+              <strong id="result-score">0</strong>
+            </div>
+            <div id="wash-badge" class="wash-badge hidden" aria-hidden="true">公關洗底獎勵 (+15 表面分)</div>
+          </div>
+
+          <p id="wash-secret-comment" class="wash-secret hidden" aria-hidden="true"></p>
+
+          <div class="result-section">
+            <h3 class="section-mini-title">四維行路雷達</h3>
+            <div id="result-axes" class="axes-list"></div>
+          </div>
+
+          <div class="result-section">
+            <h3 class="section-mini-title">四關實戰紀錄（原裝黑歷史保留）</h3>
+            <ul id="result-stages" class="stage-summary-list"></ul>
+            <div id="result-infractions" class="infraction-tags"></div>
+          </div>
+
+          <div class="result-actions">
+            <button id="btn-ad-wash" type="button" class="cta-btn cta-gold">📺 睇廣告「公關洗底」</button>
+            <button id="btn-replay" type="button" class="cta-btn cta-primary">🔄 再行一次</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Touch D-Pad (No Reset button here) -->
+    <footer id="controls-bar" class="controls-bar" aria-label="觸控方向鍵">
+      <div class="dpad-cluster">
+        <div class="dpad-grid">
+          <div class="dpad-spacer" aria-hidden="true"></div>
+          <button id="dpad-up" type="button" class="dpad-btn" aria-label="向上行">▲</button>
+          <div class="dpad-spacer" aria-hidden="true"></div>
+          <button id="dpad-left" type="button" class="dpad-btn" aria-label="向左行">◀</button>
+          <button id="dpad-down" type="button" class="dpad-btn" aria-label="向下行">▼</button>
+          <button id="dpad-right" type="button" class="dpad-btn" aria-label="向右行">▶</button>
+        </div>
+        <button id="btn-stop" type="button" class="dpad-btn stop-btn" aria-label="停低鬆手">停低<br><small>鬆手</small></button>
+      </div>
+    </footer>
+
+    <!-- Simulated H5 Ad Modal -->
+    <div id="modal-ad" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="ad-status">
+      <div class="modal-ad-card">
+        <div class="ad-network-row">
+          <span class="ad-pill">H5 AD SIMULATOR</span>
+          <span id="ad-countdown" class="ad-countdown">3s</span>
+        </div>
+        <h2 id="ad-status" class="ad-status-title">模擬廣告播放中 — Google H5 Rewarded Ad</h2>
+        <div class="ad-creative-mock">
+          <div class="ad-mock-title">📢 超休閒「廢 Game」贊助廣告</div>
+          <p class="ad-mock-copy">「99% 嘅人都過唔到第 1 關地鐵閘口！你敢唔敢挑戰？」</p>
+          <div class="ad-progress-track">
+            <div id="ad-progress-bar" class="ad-progress-bar"></div>
+          </div>
+        </div>
+        <p id="ad-warning-note" class="ad-note">睇完倒數先至會攞到獎勵，提早關閉會當作放棄。</p>
+        <div class="ad-modal-actions">
+          <button id="btn-ad-close" type="button" class="cta-btn cta-ghost">✖ 關閉廣告</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Passive Income / Ad Blueprint Inspector Drawer -->
+    <aside id="drawer-ads" class="drawer-ads hidden" aria-hidden="true" aria-label="廣告變現與被動收入透視面板">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-kicker">MONETIZATION BLUEPRINT</div>
+          <h2 class="drawer-title">💰 廣告位與被動收入透視</h2>
+        </div>
+        <button id="btn-close-drawer" type="button" class="hud-btn" aria-label="關閉廣告面板">✕ 收埋</button>
+      </div>
+
+      <div class="drawer-body">
+        <section class="drawer-block">
+          <h3 class="drawer-block-title">即時模擬變現指標</h3>
+          <div id="ad-metrics-grid" class="metrics-grid">
+            <div class="metric-card"><span>Rewarded 睇完</span><strong id="metric-rewarded">0</strong></div>
+            <div class="metric-card"><span>Interstitial 插頁</span><strong id="metric-interstitial">0</strong></div>
+            <div class="metric-card"><span>模擬累積收益</span><strong id="metric-revenue">$0.000</strong></div>
+            <div class="metric-card"><span>插頁冷卻 (30s)</span><strong id="metric-cooldown">就緒</strong></div>
+          </div>
+          <div id="metric-last-line" class="metric-last-line">最近觸發：未觸發（ready）</div>
+        </section>
+
+        <section class="drawer-block">
+          <h3 class="drawer-block-title">H5 SDK 真實接駁對照</h3>
+          <ul class="sdk-map-list">
+            <li><code>adBreak({ type: 'reward', name: 'revive_hp' })</code> ↔ Poki <code>rewardedBreak()</code> / CrazyGames <code>requestAd('rewarded')</code></li>
+            <li><code>adBreak({ type: 'next', name: 'replay_interstitial' })</code> ↔ 30 秒頻率上限保護（<code>data-ad-frequency-hint="30s"</code>）</li>
+            <li><code>adBreak({ type: 'reward', name: 'result_pr_wash' })</code> ↔ 結算頁「公關洗底」可選變現位</li>
+          </ul>
+        </section>
+
+        <section class="drawer-block">
+          <h3 class="drawer-block-title">掛機被動收入估算器（DAU × eCPM）</h3>
+          <div class="estimator-controls">
+            <label class="est-field">
+              <span>每日活躍玩家 (DAU)</span>
+              <input id="est-dau" type="number" min="100" max="500000" step="100" value="3000">
+            </label>
+            <label class="est-field">
+              <span>每人睇廣告次數 / 日</span>
+              <input id="est-ads-per-user" type="number" min="0.5" max="10" step="0.5" value="2.5">
+            </label>
+            <label class="est-field">
+              <span>綜合 eCPM (USD / 千次)</span>
+              <input id="est-ecpm" type="number" min="1" max="40" step="0.5" value="8.5">
+            </label>
+          </div>
+          <div id="est-output" class="est-output">估算每日約 $63.75 USD（每月約 HK$14,918｜靜態託管成本 $0）</div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
