@@ -95,11 +95,31 @@ export function createAudioManager() {
     playTone({ freq: 95, endFreq: 45, type: 'triangle', duration: 0.18, gain: 0.08, delay: 0.02 });
   }
 
+  function playOctopusBeep() {
+    // Crisp iconic HK Octopus card reader "doot!"
+    playTone({ freq: 2040, type: 'sine', duration: 0.095, gain: 0.075, delay: 0 });
+    playTone({ freq: 4080, type: 'sine', duration: 0.045, gain: 0.02, delay: 0 });
+  }
+
+  function playDoorBeep() {
+    // Iconic HK MTR closing-door warning: 3 rapid crisp pulses
+    for (let i = 0; i < 3; i++) {
+      const delay = i * 0.11;
+      playTone({ freq: 1480, type: 'triangle', duration: 0.075, gain: 0.06, delay });
+      playTone({ freq: 2960, type: 'sine', duration: 0.065, gain: 0.018, delay });
+    }
+  }
+
+  function playLightboxPop() {
+    playTone({ freq: 620, endFreq: 960, type: 'sine', duration: 0.065, gain: 0.05, delay: 0 });
+  }
+
   function playSuccess() {
-    // Crisp MTR-inspired ascending 3-note chime
+    // Warm 4-note MTR interchange chime (C5 -> E5 -> G5 -> C6)
     playTone({ freq: 523.25, type: 'sine', duration: 0.13, gain: 0.065, delay: 0 });
-    playTone({ freq: 659.25, type: 'sine', duration: 0.13, gain: 0.065, delay: 0.09 });
-    playTone({ freq: 783.99, type: 'triangle', duration: 0.24, gain: 0.075, delay: 0.18 });
+    playTone({ freq: 659.25, type: 'sine', duration: 0.13, gain: 0.065, delay: 0.085 });
+    playTone({ freq: 783.99, type: 'triangle', duration: 0.15, gain: 0.07, delay: 0.17 });
+    playTone({ freq: 1046.5, type: 'sine', duration: 0.28, gain: 0.08, delay: 0.255 });
   }
 
   function playAdChime() {
@@ -122,6 +142,9 @@ export function createAudioManager() {
     playStep,
     playWarning,
     playBump,
+    playOctopusBeep,
+    playDoorBeep,
+    playLightboxPop,
     playSuccess,
     playAdChime,
     setMuted,

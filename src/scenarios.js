@@ -294,17 +294,25 @@ function drawPlayer(ctx, player, time, inSafeZone = false) {
   ctx.restore();
 }
 
-function drawGoalBanner(ctx, text = '出口 EXIT ↑') {
+function drawGoalBanner(ctx, text = '出口 EXIT ↑', exitCode = 'A1', lineColor = '#059669') {
+  drawMtrGoalBanner(ctx, exitCode, text, lineColor);
+}
+
+function drawMtrGoalBanner(ctx, exitCode = 'A1', text = '出口 EXIT ↑', lineColor = '#059669') {
   ctx.save();
-  // Green MTR exit header strip
+  // Authentic HK MTR dark-navy overhead exit header
   const grad = ctx.createLinearGradient(0, 0, 0, ARENA.GOAL_Y);
-  grad.addColorStop(0, '#065f46');
-  grad.addColorStop(1, '#047857');
+  grad.addColorStop(0, '#07192b');
+  grad.addColorStop(1, '#0b2239');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, ARENA.W, ARENA.GOAL_Y);
 
-  // Dashed goal threshold line
-  ctx.strokeStyle = '#a7f3d0';
+  // Station line accent bar along top
+  ctx.fillStyle = lineColor;
+  ctx.fillRect(0, 0, ARENA.W, 7);
+
+  // Yellow dashed exit threshold line
+  ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 8]);
   ctx.beginPath();
@@ -313,36 +321,178 @@ function drawGoalBanner(ctx, text = '出口 EXIT ↑') {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Exit sign pill
-  roundRectPath(ctx, ARENA.W / 2 - 92, 16, 184, 36, 8);
-  ctx.fillStyle = '#fef08a';
+  // Exit sign container
+  const signW = 246;
+  const signH = 40;
+  const sx = ARENA.W / 2 - signW / 2;
+  const sy = 16;
+  roundRectPath(ctx, sx, sy, signW, signH, 6);
+  ctx.fillStyle = '#0f2d4a';
   ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#022c22';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
-  ctx.fillStyle = '#022c22';
-  ctx.font = 'bold 17px "Noto Sans HK", "PingFang HK", sans-serif';
+  // Yellow MTR exit code box (e.g. A1, B2, C1, D1)
+  roundRectPath(ctx, sx + 5, sy + 5, 44, 30, 4);
+  ctx.fillStyle = '#facc15';
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '900 16px "Noto Sans HK", "PingFang HK", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, ARENA.W / 2, 34);
+  ctx.fillText(exitCode, sx + 27, sy + 21);
+
+  // Crisp white Cantonese exit label
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px "Noto Sans HK", "PingFang HK", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, sx + 49 + (signW - 54) / 2, sy + 21, signW - 60);
   ctx.restore();
 }
 
-function drawCorridorWalls(ctx, leftColor = '#cbd5e1', rightColor = '#cbd5e1') {
-  ctx.fillStyle = leftColor;
-  ctx.fillRect(0, ARENA.GOAL_Y, 26, ARENA.H - ARENA.GOAL_Y);
-  ctx.fillStyle = rightColor;
-  ctx.fillRect(ARENA.W - 26, ARENA.GOAL_Y, 26, ARENA.H - ARENA.GOAL_Y);
+function drawMosaicWall(ctx, x, y, w, h, colors, stationLabel = '') {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
 
-  ctx.strokeStyle = '#475569';
+  const tile = 10;
+  const rows = Math.ceil(h / tile);
+  const cols = Math.ceil(w / tile);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      ctx.fillStyle = colors[(r * 31 + c * 17) % colors.length];
+      ctx.fillRect(x + c * tile, y + r * tile, tile - 1, tile - 1);
+    }
+  }
+
+  // Subtle ceramic grout veil
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.fillRect(x, y, w, h);
+
+  // Optional vertical white MTR station calligraphy pill
+  if (stationLabel && w >= 24) {
+    const pillW = Math.min(20, w - 4);
+    const chars = Array.from(stationLabel);
+    const pillH = chars.length * 16 + 14;
+    const px = x + (w - pillW) / 2;
+    const py = y + Math.min(240, h * 0.42);
+    roundRectPath(ctx, px, py, pillW, pillH, 5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.stroke();
+
+    ctx.fillStyle = colors[0] || '#0f172a';
+    ctx.font = '900 11px "Noto Sans HK", "PingFang HK", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    chars.forEach((ch, idx) => {
+      ctx.fillText(ch, px + pillW / 2, py + 14 + idx * 15);
+    });
+  }
+  ctx.restore();
+
+  // Brushed-steel edge rail
+  ctx.save();
+  ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(26, ARENA.GOAL_Y);
-  ctx.lineTo(26, ARENA.H);
-  ctx.moveTo(ARENA.W - 26, ARENA.GOAL_Y);
-  ctx.lineTo(ARENA.W - 26, ARENA.H);
+  if (x === 0) {
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+  } else {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + h);
+  }
   ctx.stroke();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTactileStrip(ctx, x, y, h) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+  ctx.fillRect(x, y, 6, h);
+  ctx.fillStyle = 'rgba(161, 98, 7, 0.45)';
+  for (let py = y + 4; py < y + h - 4; py += 12) {
+    ctx.fillRect(x + 1, py, 4, 5);
+  }
+  ctx.restore();
+}
+
+function drawLightboxes(ctx, lightboxes, time = 0) {
+  if (!Array.isArray(lightboxes) || lightboxes.length === 0) return;
+  const pulse = 0.55 + Math.sin(time * 4.5) * 0.35;
+
+  for (const box of lightboxes) {
+    ctx.save();
+    // Soft illuminated glow
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.55)';
+    ctx.shadowBlur = 10;
+    roundRectPath(ctx, box.x, box.y, box.w, box.h, 7);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Dark metallic frame
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#475569';
+    ctx.stroke();
+
+    // Inner backlit poster panel
+    roundRectPath(ctx, box.x + 4, box.y + 4, box.w - 8, box.h - 8, 5);
+    ctx.fillStyle = box.bg || '#fef08a';
+    ctx.fill();
+
+    // Top accent bar with AD mini-pill
+    ctx.fillStyle = box.accent || '#b91c1c';
+    ctx.fillRect(box.x + 4, box.y + 4, box.w - 8, 19);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9.5px "Noto Sans HK", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AD 燈箱', box.x + box.w / 2, box.y + 13.5);
+
+    // Brand name
+    ctx.fillStyle = box.accent || '#1e293b';
+    ctx.font = 'bold 10.5px "Noto Sans HK", sans-serif';
+    ctx.fillText(box.brand || '', box.x + box.w / 2, box.y + 34, box.w - 14);
+
+    // Main spoof headline
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 14.5px "Noto Sans HK", sans-serif';
+    ctx.fillText(box.headline || '', box.x + box.w / 2, box.y + box.h * 0.51, box.w - 12);
+
+    // Subline
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 11px "Noto Sans HK", sans-serif';
+    ctx.fillText(box.subline || '', box.x + box.w / 2, box.y + box.h * 0.68, box.w - 12);
+
+    // Pulsing tap micro-tag
+    ctx.globalAlpha = pulse;
+    roundRectPath(ctx, box.x + 10, box.y + box.h - 23, box.w - 20, 16, 8);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 9.5px "Noto Sans HK", sans-serif';
+    ctx.fillText('👆 撳睇', box.x + box.w / 2, box.y + box.h - 15);
+    ctx.restore();
+  }
+}
+
+function drawCorridorWalls(ctx, leftColors = ['#cbd5e1', '#94a3b8'], rightColors = null, stationLabel = '') {
+  const lc = Array.isArray(leftColors) ? leftColors : [leftColors, '#94a3b8'];
+  const rc = rightColors ? (Array.isArray(rightColors) ? rightColors : [rightColors, '#94a3b8']) : lc;
+  drawMosaicWall(ctx, 0, ARENA.GOAL_Y, 26, ARENA.H - ARENA.GOAL_Y, lc, stationLabel);
+  drawMosaicWall(ctx, ARENA.W - 26, ARENA.GOAL_Y, 26, ARENA.H - ARENA.GOAL_Y, rc, stationLabel);
+  drawTactileStrip(ctx, 29, ARENA.GOAL_Y, ARENA.H - ARENA.GOAL_Y);
+  drawTactileStrip(ctx, ARENA.W - 35, ARENA.GOAL_Y, ARENA.H - ARENA.GOAL_Y);
 }
 
 function drawFloorTiles(ctx, base = '#f1f5f9', line = '#e2e8f0') {
@@ -435,11 +585,7 @@ function applySoftInfraction(rt, engineApi, {
   });
   engineApi.flashHurt();
   engineApi.spawnCallout(calloutX, calloutY, message, false);
-  if (sound === 'warning') {
-    engineApi.playSound('warning');
-  } else {
-    engineApi.playSound('bump');
-  }
+  engineApi.playSound(sound || 'bump');
   return true;
 }
 
@@ -454,6 +600,36 @@ export const SCENARIOS = [
     hint: '向上行出閘並迅速離開黃色緩衝區 (y < 350)',
     safeZone: { xMin: 26, xMax: 454, yMin: 526, yMax: ARENA.H },
     spawn: { x: 240, y: 556 },
+    lightboxes: [
+      {
+        id: 'lb_gate_tutor',
+        x: 28,
+        y: 108,
+        w: 86,
+        h: 112,
+        brand: '行路補習班',
+        headline: '出閘唔停',
+        subline: '3日速成',
+        bg: '#fef08a',
+        accent: '#b91c1c',
+        body: '成日一出港鐵閘就停低摷八達通？報讀我哋免費街坊特訓班，包你三日學識行開兩步！',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+      {
+        id: 'lb_octopus_fast',
+        x: 366,
+        y: 108,
+        w: 86,
+        h: 112,
+        brand: '快拍協會',
+        headline: '未到閘',
+        subline: '先拎卡！',
+        bg: '#e0f2fe',
+        accent: '#0369a1',
+        body: '溫馨提示：行到閘機前面先慢慢拉開背囊搵銀包，後面條龍已經問候緊你全家。',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+    ],
     createRuntime() {
       return {
         scenarioId: 'mtr_gate',
@@ -522,8 +698,10 @@ export const SCENARIOS = [
     update(rt, player, dt, time, engineApi) {
       rt.cooldown = Math.max(0, rt.cooldown - dt);
 
-      if (player.y <= 500) {
+      if (!rt.exitedGate && player.y <= 500) {
         rt.exitedGate = true;
+        engineApi.playSound('octopus');
+        engineApi.spawnCallout(player.x, 488, '嘟！-$12.4', true);
       }
 
       // Choke zone: [350, 500]
@@ -546,7 +724,7 @@ export const SCENARIOS = [
             calloutX: player.x,
             calloutY: player.y - 36,
             tag: 'stoppedAtGate',
-            sound: 'warning',
+            sound: 'door',
           });
         }
       } else if (player.y <= 350 && !rt.clearedChoke) {
@@ -599,7 +777,8 @@ export const SCENARIOS = [
       const inSafe = isInSafeZone(this.safeZone, player);
       drawFloorTiles(ctx, '#f8fafc', '#e2e8f0');
       drawSafeStartZone(ctx, this.safeZone, inSafe);
-      drawCorridorWalls(ctx, '#94a3b8', '#94a3b8');
+      drawCorridorWalls(ctx, ['#b91c1c', '#dc2626', '#991b1b'], null, '旺角');
+      drawLightboxes(ctx, this.lightboxes, time);
 
       // Yellow caution clearance box [350, 500]
       ctx.save();
@@ -664,7 +843,7 @@ export const SCENARIOS = [
       ctx.fillText('拍卡出閘線', 240, 528);
       ctx.restore();
 
-      drawGoalBanner(ctx, 'A 出口大堂 ↑');
+      drawMtrGoalBanner(ctx, 'A1', '彌敦道出口 ↑', '#dc2626');
 
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
@@ -832,7 +1011,7 @@ export const SCENARIOS = [
       ctx.fillRect(240, ARENA.GOAL_Y, ARENA.W - 26 - 214, activeBottom - ARENA.GOAL_Y);
 
       drawSafeStartZone(ctx, this.safeZone, inSafe);
-      drawCorridorWalls(ctx, '#cbd5e1', '#cbd5e1');
+      drawCorridorWalls(ctx, ['#1d4ed8', '#2563eb', '#1e40af'], null, '金鐘');
 
       // Center divider line at x = 240
       ctx.save();
@@ -860,7 +1039,7 @@ export const SCENARIOS = [
       ctx.fillText('↑ 前進箭嘴線', 347, 94);
       ctx.restore();
 
-      drawGoalBanner(ctx, '轉乘通道 EXIT ↑');
+      drawMtrGoalBanner(ctx, 'C1', '轉乘大堂 ↑', '#2563eb');
 
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
@@ -881,6 +1060,36 @@ export const SCENARIOS = [
     bounds: { xMin: 138, xMax: 342 },
     safeZone: { xMin: 120, xMax: 360, yMin: 520, yMax: ARENA.H },
     spawn: { x: 240, y: 568 },
+    lightboxes: [
+      {
+        id: 'lb_side_property',
+        x: 12,
+        y: 112,
+        w: 96,
+        h: 148,
+        brand: '靠邊行地產',
+        headline: '3身位豪宅',
+        subline: '中線唔好霸',
+        bg: '#fef3c7',
+        accent: '#b45309',
+        body: '實用面積得 3 個身位，買唔起成條天橋就麻煩行埋一邊，留返條生路俾趕打卡嘅香港人！',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+      {
+        id: 'lb_excuse_drink',
+        x: 372,
+        y: 112,
+        w: 96,
+        h: 148,
+        brand: '借過能量飲',
+        headline: '提速200%',
+        subline: '打工仔必備',
+        bg: '#dcfce7',
+        accent: '#15803d',
+        body: '前面兩個低頭族並排行路龜速漫步？飲一啖「借過呀」，即刻獲得禮貌超車加速！',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+    ],
     createRuntime() {
       return {
         scenarioId: 'middle_blocker',
@@ -952,7 +1161,7 @@ export const SCENARIOS = [
             calloutX: player.x,
             calloutY: player.y - 36,
             tag: 'blockedMiddle',
-            sound: 'warning',
+            sound: 'door',
           });
         }
       } else {
@@ -1039,25 +1248,14 @@ export const SCENARIOS = [
 
       drawSafeStartZone(ctx, this.safeZone, inSafe);
 
-      // Thick concrete side barriers / railings with subtle diagonal stripes
+      // Thick Causeway Bay / TST amber mosaic side barriers / railings
       ctx.save();
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(0, ARENA.GOAL_Y, wallL, ARENA.H - ARENA.GOAL_Y);
-      ctx.fillRect(wallR, ARENA.GOAL_Y, ARENA.W - wallR, ARENA.H - ARENA.GOAL_Y);
+      drawMosaicWall(ctx, 0, ARENA.GOAL_Y, wallL, ARENA.H - ARENA.GOAL_Y, ['#c2410c', '#ea580c', '#9a3412']);
+      drawMosaicWall(ctx, wallR, ARENA.GOAL_Y, ARENA.W - wallR, ARENA.H - ARENA.GOAL_Y, ['#c2410c', '#ea580c', '#9a3412']);
+      drawLightboxes(ctx, this.lightboxes, time);
 
-      ctx.strokeStyle = 'rgba(51, 65, 85, 0.22)';
-      ctx.lineWidth = 6;
-      for (let y = ARENA.GOAL_Y - 20; y < ARENA.H + 40; y += 34) {
-        ctx.beginPath();
-        ctx.moveTo(10, y);
-        ctx.lineTo(wallL - 10, y + 28);
-        ctx.moveTo(wallR + 10, y);
-        ctx.lineTo(ARENA.W - 10, y + 28);
-        ctx.stroke();
-      }
-
-      // Crisp inner railing edges
-      ctx.strokeStyle = '#334155';
+      // Crisp inner brushed-steel railing edges
+      ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(wallL, ARENA.GOAL_Y);
@@ -1066,29 +1264,28 @@ export const SCENARIOS = [
       ctx.lineTo(wallR, ARENA.H);
       ctx.stroke();
 
-      // Side barrier labels
+      // Side barrier labels cleanly below the lightboxes (y = 298)
       ctx.font = 'bold 12px "Noto Sans HK", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#0f172a';
-      roundRectPath(ctx, 14, 300, 92, 46, 8);
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      roundRectPath(ctx, 14, 298, 92, 46, 8);
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#475569';
+      ctx.strokeStyle = '#9a3412';
       ctx.stroke();
       ctx.fillStyle = '#1e293b';
-      ctx.fillText('🚧 窄路欄杆', 60, 315);
-      ctx.fillText('得 3 個身位闊', 60, 333);
+      ctx.fillText('🚧 窄路欄杆', 60, 313);
+      ctx.fillText('得 3 個身位闊', 60, 331);
 
-      roundRectPath(ctx, 374, 300, 92, 46, 8);
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      roundRectPath(ctx, 374, 298, 92, 46, 8);
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
       ctx.fill();
-      ctx.strokeStyle = '#475569';
+      ctx.strokeStyle = '#9a3412';
       ctx.stroke();
       ctx.fillStyle = '#1e293b';
-      ctx.fillText('🚧 窄路欄杆', 420, 315);
-      ctx.fillText('得 3 個身位闊', 420, 333);
+      ctx.fillText('🚧 窄路欄杆', 420, 313);
+      ctx.fillText('得 3 個身位闊', 420, 331);
 
       // 3-lane dividers at x = 200 and x = 280
       ctx.strokeStyle = '#64748b';
@@ -1123,7 +1320,7 @@ export const SCENARIOS = [
       }
       ctx.restore();
 
-      drawGoalBanner(ctx, '天橋走廊 EXIT ↑');
+      drawMtrGoalBanner(ctx, 'B2', '窄天橋出口 ↑', '#ea580c');
 
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
@@ -1143,6 +1340,36 @@ export const SCENARIOS = [
     hint: '沿中間直路通道 [198, 282] 筆直向上行到尾',
     safeZone: { xMin: 26, xMax: 454, yMin: 520, yMax: ARENA.H },
     spawn: { x: 240, y: 568 },
+    lightboxes: [
+      {
+        id: 'lb_level_insole',
+        x: 28,
+        y: 112,
+        w: 82,
+        h: 118,
+        brand: '水平尺鞋墊',
+        headline: '告別S形',
+        subline: '行返直線！',
+        bg: '#ede9fe',
+        accent: '#6d28d9',
+        body: '專治一邊行路一邊碌 Reels 嘅香港人，著上即鎖定直線軌跡，唔再左搖右擺！',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+      {
+        id: 'lb_neck_pillow',
+        x: 370,
+        y: 112,
+        w: 82,
+        h: 118,
+        brand: '抬頭護頸會',
+        headline: '碌少陣IG',
+        subline: '睇路要緊',
+        bg: '#fce7f3',
+        accent: '#be185d',
+        body: '每分鐘有 852 位香港人因為掛住覆 WhatsApp 撞落柱度。今日起抬起頭行路！',
+        sponsorTag: '站內燈箱位・Native CPC 示範',
+      },
+    ],
     createRuntime() {
       return {
         scenarioId: 's_curve',
@@ -1307,7 +1534,8 @@ export const SCENARIOS = [
       ctx.fillRect(198, ARENA.GOAL_Y, 84, activeBottom - ARENA.GOAL_Y);
 
       drawSafeStartZone(ctx, this.safeZone, inSafe);
-      drawCorridorWalls(ctx, '#94a3b8', '#94a3b8');
+      drawCorridorWalls(ctx, ['#0f766e', '#0d9488', '#115e59'], null, '中環');
+      drawLightboxes(ctx, this.lightboxes, time);
 
       // Corridor borders & center guide line
       ctx.save();
@@ -1359,7 +1587,7 @@ export const SCENARIOS = [
       }
       ctx.restore();
 
-      drawGoalBanner(ctx, '終點出口 EXIT ↑');
+      drawMtrGoalBanner(ctx, 'D1', '皇后大道中 ↑', '#0d9488');
 
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);

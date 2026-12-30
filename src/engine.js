@@ -17,6 +17,7 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
     onStageClear: typeof callbacks.onStageClear === 'function' ? callbacks.onStageClear : () => {},
     onRevivePrompt: typeof callbacks.onRevivePrompt === 'function' ? callbacks.onRevivePrompt : () => {},
     onFinish: typeof callbacks.onFinish === 'function' ? callbacks.onFinish : () => {},
+    onLightboxClick: typeof callbacks.onLightboxClick === 'function' ? callbacks.onLightboxClick : () => {},
   };
 
   let state = 'idle'; // 'idle' | 'playing' | 'stage_clear' | 'revive_prompt' | 'finished'
@@ -55,6 +56,18 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
   const virtualInput = { x: 0, y: 0 };
   let activePointerId = null;
   let lastPointerLogical = null;
+  let pendingLightbox = null;
+
+  function findLightboxAt(lx, ly) {
+    const scenario = SCENARIOS[stageIndex];
+    const boxes = Array.isArray(scenario?.lightboxes) ? scenario.lightboxes : [];
+    for (const box of boxes) {
+      if (lx >= box.x && lx <= box.x + box.w && ly >= box.y && ly <= box.y + box.h) {
+        return box;
+      }
+    }
+    return null;
+  }
 
   function playSound(kind) {
     if (!audioManager) return;
@@ -62,6 +75,9 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
       if (kind === 'step') audioManager.playStep();
       else if (kind === 'warning') audioManager.playWarning();
       else if (kind === 'bump') audioManager.playBump();
+      else if (kind === 'octopus') audioManager.playOctopusBeep?.();
+      else if (kind === 'door') audioManager.playDoorBeep?.();
+      else if (kind === 'lightbox') audioManager.playLightboxPop?.();
       else if (kind === 'success') audioManager.playSuccess();
       else if (kind === 'ad') audioManager.playAdChime();
     } catch {
@@ -358,10 +374,16 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
   }
 
   function onPointerDown(e) {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || paused) return;
+    const pt = clientToLogical(e.clientX, e.clientY);
+    const hit = findLightboxAt(pt.x, pt.y);
+    pendingLightbox = hit
+      ? { box: hit, pointerId: e.pointerId, x: pt.x, y: pt.y, at: performance.now() }
+      : null;
+
     activePointerId = e.pointerId;
-    lastPointerLogical = clientToLogical(e.clientX, e.clientY);
-    updatePointerVectorFromLogical(lastPointerLogical.x, lastPointerLogical.y);
+    lastPointerLogical = pt;
+    updatePointerVectorFromLogical(pt.x, pt.y);
     if (canvas && typeof canvas.setPointerCapture === 'function') {
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -378,11 +400,27 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
   }
 
   function onPointerUpOrCancel(e) {
+    const tap = pendingLightbox && pendingLightbox.pointerId === e.pointerId ? pendingLightbox : null;
+    if (pendingLightbox && pendingLightbox.pointerId === e.pointerId) {
+      pendingLightbox = null;
+    }
+
     if (activePointerId !== e.pointerId) return;
     activePointerId = null;
     lastPointerLogical = null;
     pointerInput.x = 0;
     pointerInput.y = 0;
+
+    if (tap && e.type === 'pointerup' && state === 'playing' && !paused) {
+      const pt = clientToLogical(e.clientX, e.clientY);
+      const elapsed = performance.now() - tap.at;
+      const moved = Math.hypot(pt.x - tap.x, pt.y - tap.y);
+      if (elapsed < 320 && moved < 16) {
+        playSound('lightbox');
+        pause();
+        cb.onLightboxClick(tap.box);
+      }
+    }
   }
 
   function onWindowBlur() {
@@ -390,6 +428,7 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
     recomputeKeyboardVector();
     activePointerId = null;
     lastPointerLogical = null;
+    pendingLightbox = null;
     pointerInput.x = 0;
     pointerInput.y = 0;
   }
@@ -430,6 +469,7 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
     // Clear stale pointer/touch drag from the previous stage so spawn is never yanked sideways
     activePointerId = null;
     lastPointerLogical = null;
+    pendingLightbox = null;
     pointerInput.x = 0;
     pointerInput.y = 0;
 

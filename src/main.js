@@ -30,6 +30,9 @@ const engine = createGameEngine(
     onFinish: (runResult) => {
       ui?.renderResultCard(runResult);
     },
+    onLightboxClick: (box) => {
+      ui?.openLightboxModal(box);
+    },
   },
   { audioManager }
 );

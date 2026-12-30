@@ -3,6 +3,7 @@ const INTERSTITIAL_DURATION_MS = 2000;
 const INTERSTITIAL_COOLDOWN_MS = 30000;
 const REWARDED_REVENUE_USD = 0.018;
 const INTERSTITIAL_REVENUE_USD = 0.006;
+const LIGHTBOX_CPC_USD = 0.025;
 
 export function createAdSimulator({ onPause, onResume, onMetricUpdate } = {}) {
   const modalEl = document.getElementById('modal-ad');
@@ -15,6 +16,7 @@ export function createAdSimulator({ onPause, onResume, onMetricUpdate } = {}) {
   const state = {
     rewardedCount: 0,
     interstitialCount: 0,
+    lightboxCount: 0,
     estimatedRevenueUsd: 0,
     lastPlacement: 'none',
     lastStatus: 'ready',
@@ -33,6 +35,7 @@ export function createAdSimulator({ onPause, onResume, onMetricUpdate } = {}) {
     return {
       rewardedCount: state.rewardedCount,
       interstitialCount: state.interstitialCount,
+      lightboxCount: state.lightboxCount,
       estimatedRevenueUsd: Number(state.estimatedRevenueUsd.toFixed(4)),
       lastPlacement: state.lastPlacement,
       lastStatus: state.lastStatus,
@@ -185,9 +188,19 @@ export function createAdSimulator({ onPause, onResume, onMetricUpdate } = {}) {
     return { status: 'shown' };
   }
 
+  function recordLightboxClick(lightboxId) {
+    state.lightboxCount += 1;
+    state.estimatedRevenueUsd += LIGHTBOX_CPC_USD;
+    state.lastPlacement = `lightbox_${lightboxId || 'wall'}`;
+    state.lastStatus = 'native_click';
+    notifyMetrics();
+    return getMetrics();
+  }
+
   return {
     requestRewardedAd,
     requestInterstitialAd,
+    recordLightboxClick,
     getMetrics,
   };
 }

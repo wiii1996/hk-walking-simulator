@@ -1,3 +1,5 @@
+import { generateShareCardCanvas, buildShareCaption, canvasToBlob } from './share_card.js';
+
 export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
   const appEl = document.getElementById('app');
 
@@ -33,14 +35,32 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
   const resultAxesEl = document.getElementById('result-axes');
   const resultStagesEl = document.getElementById('result-stages');
   const resultInfractionsEl = document.getElementById('result-infractions');
+  const shareCardBtn = document.getElementById('btn-share-card');
   const adWashBtn = document.getElementById('btn-ad-wash');
   const replayBtn = document.getElementById('btn-replay');
+
+  // Lightbox Modal
+  const lightboxModalEl = document.getElementById('modal-lightbox');
+  const lightboxBrandEl = document.getElementById('lightbox-brand');
+  const lightboxHeadlineEl = document.getElementById('lightbox-headline');
+  const lightboxBodyEl = document.getElementById('lightbox-body');
+  const lightboxSponsorNoteEl = document.getElementById('lightbox-sponsor-note');
+  const lightboxCloseBtn = document.getElementById('btn-lightbox-close');
+
+  // Share Card Modal
+  const shareModalEl = document.getElementById('modal-share');
+  const sharePreviewImg = document.getElementById('share-card-preview');
+  const shareFeedbackEl = document.getElementById('share-feedback');
+  const shareNativeBtn = document.getElementById('btn-share-native');
+  const copyCaptionBtn = document.getElementById('btn-copy-caption');
+  const shareCloseBtn = document.getElementById('btn-share-close');
 
   // Drawer
   const adsDrawerEl = document.getElementById('drawer-ads');
   const closeDrawerBtn = document.getElementById('btn-close-drawer');
   const metricRewardedEl = document.getElementById('metric-rewarded');
   const metricInterstitialEl = document.getElementById('metric-interstitial');
+  const metricLightboxEl = document.getElementById('metric-lightbox');
   const metricRevenueEl = document.getElementById('metric-revenue');
   const metricCooldownEl = document.getElementById('metric-cooldown');
   const metricLastLineEl = document.getElementById('metric-last-line');
@@ -58,6 +78,9 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
 
   let baseResultScore = 100;
   let washApplied = false;
+  let lastRunResult = null;
+  let lastVerdict = null;
+  let lastShareCanvas = null;
   let tapReleaseTimer = null;
   let cooldownTicker = null;
 
@@ -131,6 +154,8 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
 
   function renderResultCard(runResult = {}) {
     const verdict = evaluateVerdict(runResult);
+    lastRunResult = runResult;
+    lastVerdict = verdict;
     baseResultScore = Math.max(0, Math.min(100, Math.round(verdict.score ?? runResult.score ?? 0)));
     washApplied = false;
 
@@ -248,9 +273,111 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
     }
   }
 
+  function openLightboxModal(box) {
+    if (!box) return;
+    if (lightboxBrandEl) lightboxBrandEl.textContent = box.brand || '站內贊助商';
+    if (lightboxHeadlineEl) lightboxHeadlineEl.textContent = box.headline || '';
+    if (lightboxBodyEl) lightboxBodyEl.textContent = box.body || '';
+    if (lightboxSponsorNoteEl) {
+      lightboxSponsorNoteEl.textContent = box.sponsorTag || '站內燈箱位・Native CPC 示範';
+    }
+    adSim.recordLightboxClick?.(box.id);
+    setVisible(lightboxModalEl, true);
+  }
+
+  function closeLightboxModal() {
+    setVisible(lightboxModalEl, false);
+    engine.resume();
+  }
+
+  function openShareModal() {
+    const verdict = lastVerdict || evaluateVerdict(lastRunResult || {});
+    const runResult = lastRunResult || {};
+    const displayScore = washApplied ? Math.min(100, baseResultScore + 15) : baseResultScore;
+    lastShareCanvas = generateShareCardCanvas({
+      verdict,
+      runResult,
+      displayScore,
+      baseScore: baseResultScore,
+      washApplied,
+    });
+    if (sharePreviewImg && lastShareCanvas) {
+      sharePreviewImg.src = lastShareCanvas.toDataURL('image/png');
+    }
+    if (shareFeedbackEl) shareFeedbackEl.textContent = '';
+    setVisible(shareModalEl, true);
+  }
+
+  async function handleNativeShareOrDownload() {
+    if (!lastShareCanvas) return;
+    const verdict = lastVerdict || {};
+    const displayScore = washApplied ? Math.min(100, baseResultScore + 15) : baseResultScore;
+    const caption = buildShareCaption(verdict, { displayScore, washApplied });
+    const blob = await canvasToBlob(lastShareCanvas);
+    if (!blob) {
+      if (shareFeedbackEl) shareFeedbackEl.textContent = '圖片生成失敗，請長按預覽圖儲存。';
+      return;
+    }
+    const file = new File([blob], 'hk-walking-scorecard.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] }) && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          files: [file],
+          title: '香港行路模擬器戰績卡',
+          text: caption,
+        });
+        if (shareFeedbackEl) shareFeedbackEl.textContent = '✅ 已開啟系統分享面板！';
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // Desktop / fallback download
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'hk-walking-scorecard.png';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (shareFeedbackEl) shareFeedbackEl.textContent = '✅ 已下載 PNG 戰績卡！';
+  }
+
+  async function handleCopyCaption() {
+    const verdict = lastVerdict || {};
+    const displayScore = washApplied ? Math.min(100, baseResultScore + 15) : baseResultScore;
+    const caption = buildShareCaption(verdict, { displayScore, washApplied });
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(caption);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+      if (shareFeedbackEl) shareFeedbackEl.textContent = '✅ 已複製 Threads / IG 文案！';
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = caption;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        if (shareFeedbackEl) shareFeedbackEl.textContent = '✅ 已複製 Threads / IG 文案！';
+      } catch {
+        if (shareFeedbackEl) shareFeedbackEl.textContent = '無法自動複製，請手動截圖分享。';
+      }
+      ta.remove();
+    }
+  }
+
   function renderAdMetrics(metrics = adSim.getMetrics()) {
     if (metricRewardedEl) metricRewardedEl.textContent = String(metrics.rewardedCount ?? 0);
     if (metricInterstitialEl) metricInterstitialEl.textContent = String(metrics.interstitialCount ?? 0);
+    if (metricLightboxEl) metricLightboxEl.textContent = String(metrics.lightboxCount ?? 0);
     if (metricRevenueEl) metricRevenueEl.textContent = `$${(metrics.estimatedRevenueUsd ?? 0).toFixed(3)}`;
     if (metricCooldownEl) {
       const sec = Math.ceil((metrics.cooldownRemainingMs ?? 0) / 1000);
@@ -393,6 +520,30 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
     });
   }
 
+  if (shareCardBtn) {
+    shareCardBtn.addEventListener('click', openShareModal);
+  }
+
+  if (lightboxCloseBtn) {
+    lightboxCloseBtn.addEventListener('click', closeLightboxModal);
+  }
+
+  if (shareCloseBtn) {
+    shareCloseBtn.addEventListener('click', () => setVisible(shareModalEl, false));
+  }
+
+  if (shareNativeBtn) {
+    shareNativeBtn.addEventListener('click', () => {
+      void handleNativeShareOrDownload();
+    });
+  }
+
+  if (copyCaptionBtn) {
+    copyCaptionBtn.addEventListener('click', () => {
+      void handleCopyCaption();
+    });
+  }
+
   if (replayBtn) {
     replayBtn.addEventListener('click', () => {
       adSim.requestInterstitialAd({
@@ -464,5 +615,6 @@ export function createUI({ engine, adSim, audioManager, evaluateVerdict }) {
     showRevivePrompt,
     renderResultCard,
     renderAdMetrics,
+    openLightboxModal,
   };
 }

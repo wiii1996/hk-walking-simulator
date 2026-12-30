@@ -37,7 +37,7 @@
 
         <!-- 1. Start Overlay -->
         <section id="overlay-start" class="overlay-card overlay-poster" aria-label="開始畫面">
-          <div class="poster-tape">香港街頭實況模擬 ・ 第 1 輯</div>
+          <div class="poster-tape">港鐵馬賽克實況 ・ 第 1 輯</div>
           <h1 class="poster-title">香港行路模擬器</h1>
           <p class="poster-sub">一出地鐵閘門就即刻停低？睇下你行路有幾「強差人意」！</p>
           <div class="badge-row">
@@ -101,6 +101,7 @@
             <div id="result-infractions" class="infraction-tags"></div>
           </div>
 
+          <button id="btn-share-card" type="button" class="cta-btn cta-share">📸 製作 Threads / IG 戰績卡</button>
           <div class="result-actions">
             <button id="btn-ad-wash" type="button" class="cta-btn cta-gold">📺 睇廣告「公關洗底」</button>
             <button id="btn-replay" type="button" class="cta-btn cta-primary">🔄 再行一次</button>
@@ -146,6 +147,39 @@
       </div>
     </div>
 
+    <!-- Simulated Lightbox Sponsor Modal -->
+    <div id="modal-lightbox" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lightbox-headline">
+      <div class="modal-ad-card modal-lightbox-card">
+        <div class="ad-network-row">
+          <span class="ad-pill">站內燈箱 AD</span>
+          <span id="lightbox-brand" class="lightbox-brand-tag">行路補習班</span>
+        </div>
+        <div class="lightbox-poster-frame">
+          <h2 id="lightbox-headline" class="lightbox-headline">出閘唔停</h2>
+          <p id="lightbox-body" class="lightbox-body"></p>
+        </div>
+        <p id="lightbox-sponsor-note" class="ad-note">站內燈箱位・Native CPC 示範</p>
+        <button id="btn-lightbox-close" type="button" class="cta-btn cta-primary">繼續行路</button>
+      </div>
+    </div>
+
+    <!-- Threads / IG Share Card Modal -->
+    <div id="modal-share" class="modal-backdrop hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="modal-ad-card modal-share-card">
+        <div class="ad-network-row">
+          <span class="ad-pill">THREADS / IG 戰績卡</span>
+          <button id="btn-share-close" type="button" class="hud-btn" aria-label="關閉戰績卡視窗">✕ 關閉</button>
+        </div>
+        <h2 id="share-modal-title" class="ad-status-title">截圖或一鍵分享你嘅行路成績表！</h2>
+        <img id="share-card-preview" class="share-card-preview" alt="香港行路模擬器戰績卡預覽">
+        <p id="share-feedback" class="share-feedback"></p>
+        <div class="share-modal-actions">
+          <button id="btn-share-native" type="button" class="cta-btn cta-share">📤 分享 / 儲存戰績卡</button>
+          <button id="btn-copy-caption" type="button" class="cta-btn cta-ghost">📋 複製 Threads 文案</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Passive Income / Ad Blueprint Inspector Drawer -->
     <aside id="drawer-ads" class="drawer-ads hidden" aria-hidden="true" aria-label="廣告變現與被動收入透視面板">
       <div class="drawer-header">
@@ -164,6 +198,7 @@
             <div class="metric-card"><span>Interstitial 插頁</span><strong id="metric-interstitial">0</strong></div>
             <div class="metric-card"><span>模擬累積收益</span><strong id="metric-revenue">$0.000</strong></div>
             <div class="metric-card"><span>插頁冷卻 (30s)</span><strong id="metric-cooldown">就緒</strong></div>
+            <div class="metric-card metric-card-wide"><span>燈箱點擊 (Native)</span><strong id="metric-lightbox">0</strong></div>
           </div>
           <div id="metric-last-line" class="metric-last-line">最近觸發：未觸發（ready）</div>
         </section>
@@ -174,6 +209,7 @@
             <li><code>adBreak({ type: 'reward', name: 'revive_hp' })</code> ↔ Poki <code>rewardedBreak()</code> / CrazyGames <code>requestAd('rewarded')</code></li>
             <li><code>adBreak({ type: 'next', name: 'replay_interstitial' })</code> ↔ 30 秒頻率上限保護（<code>data-ad-frequency-hint="30s"</code>）</li>
             <li><code>adBreak({ type: 'reward', name: 'result_pr_wash' })</code> ↔ 結算頁「公關洗底」可選變現位</li>
+            <li><code>站內燈箱位 (Native Sponsor / Affiliate Link)</code> ↔ 模擬牆身燈箱點擊 CPC（非阻斷式原生贊助）</li>
           </ul>
         </section>
 
