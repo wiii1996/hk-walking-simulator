@@ -279,7 +279,10 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
     player.vx = input.x * ARENA.PLAYER_SPEED;
     player.vy = input.y * ARENA.PLAYER_SPEED;
 
-    player.x = clamp(player.x + player.vx * dt, ARENA.X_MIN, ARENA.X_MAX);
+    const scenario = SCENARIOS[stageIndex];
+    const minX = scenario.bounds?.xMin ?? ARENA.X_MIN;
+    const maxX = scenario.bounds?.xMax ?? ARENA.X_MAX;
+    player.x = clamp(player.x + player.vx * dt, minX, maxX);
     player.y = clamp(player.y + player.vy * dt, ARENA.GOAL_Y - 10, ARENA.H - 28);
 
     if (Math.hypot(player.vx, player.vy) > 40) {
@@ -295,7 +298,6 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
       }
     }
 
-    const scenario = SCENARIOS[stageIndex];
     lastStageDetails = scenario.update(runtime, player, dt, simTime, scenarioApi) || {};
 
     if (state === 'playing' && player.y <= ARENA.GOAL_Y) {
@@ -424,6 +426,12 @@ export function createGameEngine(canvas, callbacks = {}, options = {}) {
     reviveUsedOnStage = false;
     callouts = [];
     paused = false;
+
+    // Clear stale pointer/touch drag from the previous stage so spawn is never yanked sideways
+    activePointerId = null;
+    lastPointerLogical = null;
+    pointerInput.x = 0;
+    pointerInput.y = 0;
 
     state = 'playing';
     const snap = getSnapshot();

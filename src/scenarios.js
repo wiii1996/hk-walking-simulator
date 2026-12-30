@@ -180,7 +180,49 @@ function drawPedestrian(ctx, npc, time) {
   }
 }
 
-function drawPlayer(ctx, player, time) {
+function isInSafeZone(safeZone, player) {
+  if (!safeZone) return false;
+  return (
+    player.x >= safeZone.xMin &&
+    player.x <= safeZone.xMax &&
+    player.y >= safeZone.yMin &&
+    player.y <= safeZone.yMax
+  );
+}
+
+function drawSafeStartZone(ctx, safeZone, active = false) {
+  if (!safeZone) return;
+  const w = safeZone.xMax - safeZone.xMin;
+  const h = safeZone.yMax - safeZone.yMin;
+  ctx.save();
+  ctx.fillStyle = active ? 'rgba(148, 163, 184, 0.42)' : 'rgba(148, 163, 184, 0.28)';
+  ctx.fillRect(safeZone.xMin, safeZone.yMin, w, h);
+
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(safeZone.xMin, safeZone.yMin);
+  ctx.lineTo(safeZone.xMax, safeZone.yMin);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const pillW = Math.min(w - 16, 190);
+  const pillH = 22;
+  const pillX = safeZone.xMin + (w - pillW) / 2;
+  const pillY = safeZone.yMax - pillH - 10;
+  roundRectPath(ctx, pillX, pillY, pillW, pillH, 11);
+  ctx.fillStyle = 'rgba(71, 85, 105, 0.9)';
+  ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 11.5px "Noto Sans HK", "PingFang HK", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🛡️ 灰色安全起點（無敵）', pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 12);
+  ctx.restore();
+}
+
+function drawPlayer(ctx, player, time, inSafeZone = false) {
   const { x, y, vx, vy, invulnTimer, hurtFlash } = player;
   const moving = Math.hypot(vx, vy) > 10;
   const stride = moving ? Math.sin(time * 12) * 4.5 : 0;
@@ -198,10 +240,14 @@ function drawPlayer(ctx, player, time) {
   // Player ring highlight
   ctx.beginPath();
   ctx.arc(0, 2, 21, 0, Math.PI * 2);
-  ctx.fillStyle = hurtFlash > 0 ? 'rgba(239, 68, 68, 0.32)' : 'rgba(16, 185, 129, 0.22)';
+  ctx.fillStyle = inSafeZone
+    ? 'rgba(148, 163, 184, 0.34)'
+    : hurtFlash > 0
+      ? 'rgba(239, 68, 68, 0.32)'
+      : 'rgba(16, 185, 129, 0.22)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = hurtFlash > 0 ? '#ef4444' : '#10b981';
+  ctx.strokeStyle = inSafeZone ? '#475569' : hurtFlash > 0 ? '#ef4444' : '#10b981';
   ctx.stroke();
 
   // Feet
@@ -242,8 +288,8 @@ function drawPlayer(ctx, player, time) {
   // "你" badge above head
   ctx.font = 'bold 11px "Noto Sans HK", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#022c22';
-  ctx.fillText('你', 0, -25);
+  ctx.fillStyle = inSafeZone ? '#334155' : '#022c22';
+  ctx.fillText(inSafeZone ? '你 (無敵)' : '你', 0, -25);
 
   ctx.restore();
 }
@@ -406,7 +452,8 @@ export const SCENARIOS = [
     title: '出地鐵閘門即停',
     subtitle: '出咗閘就行開兩步啦，唔好喺黃格當自己雕塑！',
     hint: '向上行出閘並迅速離開黃色緩衝區 (y < 350)',
-    spawn: { x: 240, y: 540 },
+    safeZone: { xMin: 26, xMax: 454, yMin: 526, yMax: ARENA.H },
+    spawn: { x: 240, y: 556 },
     createRuntime() {
       return {
         scenarioId: 'mtr_gate',
@@ -422,8 +469,8 @@ export const SCENARIOS = [
           {
             id: 'q1',
             x: 240,
-            y: 582,
-            baseY: 582,
+            y: 596,
+            baseY: 596,
             radius: 15,
             shirt: '#2563eb',
             facing: -1,
@@ -435,8 +482,8 @@ export const SCENARIOS = [
           {
             id: 'q2',
             x: 212,
-            y: 616,
-            baseY: 616,
+            y: 622,
+            baseY: 622,
             radius: 15,
             shirt: '#7c3aed',
             facing: -1,
@@ -447,8 +494,8 @@ export const SCENARIOS = [
           {
             id: 'q3',
             x: 268,
-            y: 618,
-            baseY: 618,
+            y: 624,
+            baseY: 624,
             radius: 15,
             shirt: '#db2777',
             facing: -1,
@@ -514,29 +561,32 @@ export const SCENARIOS = [
       // Animate queued commuters behind gate pushing toward the gate
       const qLead = rt.npcs[0];
       if (rt.stoppedAtGate && inChokeZone) {
-        qLead.y = clamp(qLead.y - 55 * dt, player.y + 24, 582);
-        rt.npcs[1].y = clamp(rt.npcs[1].y - 35 * dt, qLead.y + 26, 616);
-        rt.npcs[2].y = clamp(rt.npcs[2].y - 35 * dt, qLead.y + 26, 618);
+        qLead.y = clamp(qLead.y - 55 * dt, player.y + 24, 596);
+        rt.npcs[1].y = clamp(rt.npcs[1].y - 35 * dt, qLead.y + 26, 622);
+        rt.npcs[2].y = clamp(rt.npcs[2].y - 35 * dt, qLead.y + 26, 624);
       } else {
-        qLead.y = 576 + Math.sin(time * 3) * 4;
-        rt.npcs[1].y = 612 + Math.sin(time * 3 + 1) * 3;
-        rt.npcs[2].y = 614 + Math.cos(time * 3) * 3;
+        qLead.y = 594 + Math.sin(time * 3) * 3;
+        rt.npcs[1].y = 620 + Math.sin(time * 3 + 1) * 2.5;
+        rt.npcs[2].y = 622 + Math.cos(time * 3) * 2.5;
       }
 
-      // Soft collision with NPCs (never blocks player)
-      for (const npc of rt.npcs) {
-        if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
-          if (npc.id === 'q1' && player.y <= 505 && player.y >= 350) {
-            rt.stoppedAtGate = true;
+      const inSafe = isInSafeZone(this.safeZone, player);
+      // Soft collision with NPCs (skipped while inside grey invincible starting zone)
+      if (!inSafe) {
+        for (const npc of rt.npcs) {
+          if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
+            if (npc.id === 'q1' && player.y <= 505 && player.y >= 350) {
+              rt.stoppedAtGate = true;
+            }
+            applySoftInfraction(rt, engineApi, {
+              hpPenalty: 20,
+              scorePenalty: 12,
+              message: npc.id.startsWith('q') ? '咪頂住閘口呀！' : '行路睇路呀師兄！',
+              calloutX: player.x,
+              calloutY: player.y - 36,
+              tag: npc.id.startsWith('q') ? 'stoppedAtGate' : 'bump',
+            });
           }
-          applySoftInfraction(rt, engineApi, {
-            hpPenalty: 20,
-            scorePenalty: 12,
-            message: npc.id.startsWith('q') ? '咪頂住閘口呀！' : '行路睇路呀師兄！',
-            calloutX: player.x,
-            calloutY: player.y - 36,
-            tag: npc.id.startsWith('q') ? 'stoppedAtGate' : 'bump',
-          });
         }
       }
 
@@ -546,7 +596,9 @@ export const SCENARIOS = [
       };
     },
     render(ctx, rt, player, time, callouts) {
+      const inSafe = isInSafeZone(this.safeZone, player);
       drawFloorTiles(ctx, '#f8fafc', '#e2e8f0');
+      drawSafeStartZone(ctx, this.safeZone, inSafe);
       drawCorridorWalls(ctx, '#94a3b8', '#94a3b8');
 
       // Yellow caution clearance box [350, 500]
@@ -617,7 +669,7 @@ export const SCENARIOS = [
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
       }
-      drawPlayer(ctx, player, time);
+      drawPlayer(ctx, player, time, inSafe);
       drawCallouts(ctx, callouts);
     },
   },
@@ -630,7 +682,8 @@ export const SCENARIOS = [
     title: '地面方向箭嘴逆行',
     subtitle: '地下畫到明邊邊行去邊，唔好逆線做馬路炸彈！',
     hint: '沿右邊向上箭嘴通道 (x ≥ 240) 行到出口',
-    spawn: { x: 340, y: 560 },
+    safeZone: { xMin: 26, xMax: 454, yMin: 520, yMax: ARENA.H },
+    spawn: { x: 340, y: 568 },
     createRuntime() {
       return {
         scenarioId: 'floor_arrows',
@@ -696,59 +749,62 @@ export const SCENARIOS = [
     update(rt, player, dt, _time, engineApi) {
       rt.cooldown = Math.max(0, rt.cooldown - dt);
 
-      // Move oncoming left-lane commuters down, and right-lane commuter up
+      // Move oncoming left-lane commuters down, and right-lane commuter up (kept above safeZone)
       for (const npc of rt.npcs) {
         npc.y += npc.vy * dt;
-        if (npc.vy > 0 && npc.y > ARENA.H + 30) {
+        if (npc.vy > 0 && npc.y > 502) {
           npc.y = ARENA.GOAL_Y + 20;
           npc.angry = false;
           npc.label = npc.id === 'oncoming1' ? '順線行緊' : '';
         } else if (npc.vy < 0 && npc.y < ARENA.GOAL_Y - 25) {
-          npc.y = ARENA.H - 30;
+          npc.y = 502;
         }
       }
 
-      // Contra-flow check: x < 230
-      if (player.x < 230) {
-        rt.contraFlowTime += dt;
-        if (!rt.warnedContra || rt.cooldown <= 0) {
-          rt.warnedContra = true;
-          applySoftInfraction(rt, engineApi, {
-            hpPenalty: 25,
-            scorePenalty: 15,
-            message: '逆線行駛當自己英國車？',
-            calloutX: player.x,
-            calloutY: player.y - 36,
-            tag: 'contraFlow',
-            sound: 'warning',
-          });
-        }
-      }
-
-      // Soft collisions with commuters
-      for (const npc of rt.npcs) {
-        if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
-          if (npc.vy > 0) {
-            npc.angry = true;
-            npc.label = '逆線呀大佬！';
-            rt.contraFlowTime += 0.25;
+      const inSafe = isInSafeZone(this.safeZone, player);
+      if (!inSafe) {
+        // Contra-flow check: x < 230
+        if (player.x < 230) {
+          rt.contraFlowTime += dt;
+          if (!rt.warnedContra || rt.cooldown <= 0) {
+            rt.warnedContra = true;
             applySoftInfraction(rt, engineApi, {
               hpPenalty: 25,
               scorePenalty: 15,
-              message: '逆線迎面撞人！',
+              message: '逆線行駛當自己英國車？',
               calloutX: player.x,
               calloutY: player.y - 36,
               tag: 'contraFlow',
+              sound: 'warning',
             });
-          } else {
-            applySoftInfraction(rt, engineApi, {
-              hpPenalty: 12,
-              scorePenalty: 8,
-              message: '借歪少少唔好撞貼！',
-              calloutX: player.x,
-              calloutY: player.y - 36,
-              tag: 'bump',
-            });
+          }
+        }
+
+        // Soft collisions with commuters
+        for (const npc of rt.npcs) {
+          if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
+            if (npc.vy > 0) {
+              npc.angry = true;
+              npc.label = '逆線呀大佬！';
+              rt.contraFlowTime += 0.25;
+              applySoftInfraction(rt, engineApi, {
+                hpPenalty: 25,
+                scorePenalty: 15,
+                message: '逆線迎面撞人！',
+                calloutX: player.x,
+                calloutY: player.y - 36,
+                tag: 'contraFlow',
+              });
+            } else {
+              applySoftInfraction(rt, engineApi, {
+                hpPenalty: 12,
+                scorePenalty: 8,
+                message: '借歪少少唔好撞貼！',
+                calloutX: player.x,
+                calloutY: player.y - 36,
+                tag: 'bump',
+              });
+            }
           }
         }
       }
@@ -763,16 +819,19 @@ export const SCENARIOS = [
       };
     },
     render(ctx, rt, player, time, callouts) {
+      const inSafe = isInSafeZone(this.safeZone, player);
+      const activeBottom = this.safeZone.yMin;
       drawFloorTiles(ctx, '#f8fafc', '#e2e8f0');
 
       // Left contra-flow lane tint (x < 240)
-      ctx.fillStyle = player.x < 230 ? 'rgba(239, 68, 68, 0.16)' : 'rgba(254, 226, 226, 0.55)';
-      ctx.fillRect(26, ARENA.GOAL_Y, 214, ARENA.H - ARENA.GOAL_Y);
+      ctx.fillStyle = !inSafe && player.x < 230 ? 'rgba(239, 68, 68, 0.16)' : 'rgba(254, 226, 226, 0.55)';
+      ctx.fillRect(26, ARENA.GOAL_Y, 214, activeBottom - ARENA.GOAL_Y);
 
       // Right forward lane tint (x >= 240)
       ctx.fillStyle = 'rgba(220, 252, 231, 0.45)';
-      ctx.fillRect(240, ARENA.GOAL_Y, ARENA.W - 26 - 214, ARENA.H - ARENA.GOAL_Y);
+      ctx.fillRect(240, ARENA.GOAL_Y, ARENA.W - 26 - 214, activeBottom - ARENA.GOAL_Y);
 
+      drawSafeStartZone(ctx, this.safeZone, inSafe);
       drawCorridorWalls(ctx, '#cbd5e1', '#cbd5e1');
 
       // Center divider line at x = 240
@@ -782,12 +841,12 @@ export const SCENARIOS = [
       ctx.setLineDash([16, 10]);
       ctx.beginPath();
       ctx.moveTo(240, ARENA.GOAL_Y);
-      ctx.lineTo(240, ARENA.H);
+      ctx.lineTo(240, activeBottom);
       ctx.stroke();
       ctx.setLineDash([]);
 
       // Painted floor arrows
-      for (let y = 140; y <= 580; y += 110) {
+      for (let y = 140; y <= 470; y += 110) {
         drawArrow(ctx, 133, y, 'down', 'rgba(220, 38, 38, 0.35)');
         drawArrow(ctx, 347, y, 'up', 'rgba(5, 150, 105, 0.42)');
       }
@@ -806,7 +865,7 @@ export const SCENARIOS = [
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
       }
-      drawPlayer(ctx, player, time);
+      drawPlayer(ctx, player, time, inSafe);
       drawCallouts(ctx, callouts);
     },
   },
@@ -817,9 +876,11 @@ export const SCENARIOS = [
   {
     id: 'middle_blocker',
     title: '三人闊通道行中間擋路',
-    subtitle: '條路明明闊過彌敦道，行埋一邊讓後面過好難咩？',
-    hint: '0.9 秒內讓開去左線 (< 185) 或右線 (> 295)',
-    spawn: { x: 240, y: 560 },
+    subtitle: '條路得 3 個人身位咁窄，行正中間兩邊都過唔到！快啲靠邊行！',
+    hint: '離開灰色起點後靠左線 (< 200) 或右線 (> 280) 行，咪霸正中間',
+    bounds: { xMin: 138, xMax: 342 },
+    safeZone: { xMin: 120, xMax: 360, yMin: 520, yMax: ARENA.H },
+    spawn: { x: 240, y: 568 },
     createRuntime() {
       return {
         scenarioId: 'middle_blocker',
@@ -833,8 +894,8 @@ export const SCENARIOS = [
           {
             id: 'slow_ahead',
             x: 240,
-            y: 350,
-            vy: -48,
+            y: 310,
+            vy: -46,
             radius: 15,
             shirt: '#78716c',
             facing: -1,
@@ -846,8 +907,8 @@ export const SCENARIOS = [
           {
             id: 'overtaker1',
             x: 240,
-            y: 625,
-            vy: -255,
+            y: 455,
+            vy: -210,
             radius: 15,
             shirt: '#0284c7',
             facing: -1,
@@ -858,9 +919,9 @@ export const SCENARIOS = [
           },
           {
             id: 'overtaker2',
-            x: 255,
-            y: 720,
-            vy: -240,
+            x: 248,
+            y: 195,
+            vy: -195,
             radius: 15,
             shirt: '#2563eb',
             facing: -1,
@@ -874,8 +935,11 @@ export const SCENARIOS = [
     update(rt, player, dt, _time, engineApi) {
       rt.cooldown = Math.max(0, rt.cooldown - dt);
 
-      const inCenter = player.x >= 185 && player.x <= 295;
-      if (inCenter) {
+      const inSafe = isInSafeZone(this.safeZone, player);
+      const inCenter = !inSafe && player.x >= 200 && player.x <= 280;
+      if (inSafe) {
+        rt.centerLingerTime = 0;
+      } else if (inCenter) {
         rt.centerLingerTime += dt;
         if (rt.centerLingerTime > 0.9) {
           rt.blockedMiddle = true;
@@ -884,7 +948,7 @@ export const SCENARIOS = [
           applySoftInfraction(rt, engineApi, {
             hpPenalty: 25,
             scorePenalty: 15,
-            message: '三人路霸住正中間當行紅地毯？',
+            message: '窄路霸住正中間，兩邊點過呀？',
             calloutX: player.x,
             calloutY: player.y - 36,
             tag: 'blockedMiddle',
@@ -895,40 +959,40 @@ export const SCENARIOS = [
         rt.centerLingerTime = Math.max(0, rt.centerLingerTime - dt * 1.4);
       }
 
-      // Move slow walker and fast overtakers
+      // Move slow walker and fast overtakers (kept strictly above the grey safe zone)
       const slow = rt.npcs[0];
       slow.y += slow.vy * dt;
-      if (slow.y < ARENA.GOAL_Y + 30) slow.y = 430;
+      if (slow.y < ARENA.GOAL_Y + 30) slow.y = 460;
 
       for (const fast of [rt.npcs[1], rt.npcs[2]]) {
         fast.y += fast.vy * dt;
-        // Overtake smoothly around player if player yielded, or press behind if blocking
         if (!inCenter) {
           fast.x += (240 - fast.x) * 3 * dt;
           fast.angry = false;
           fast.label = fast.id === 'overtaker1' ? '唔該借過！' : '';
         } else {
-          // Overtaker tries to pass via center/edge
           fast.x = 240 + Math.sin(fast.y * 0.03) * 14;
         }
         if (fast.y < ARENA.GOAL_Y - 25) {
-          fast.y = ARENA.H + 40;
+          fast.y = 502;
           fast.angry = false;
         }
       }
 
-      // Soft collision with overtakers / slow walker
-      for (const npc of rt.npcs) {
-        if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
-          if (inCenter) rt.blockedMiddle = true;
-          applySoftInfraction(rt, engineApi, {
-            hpPenalty: 18,
-            scorePenalty: 12,
-            message: inCenter ? '擋住後面啲人趕時間呀！' : '小心唔好撞到人！',
-            calloutX: player.x,
-            calloutY: player.y - 36,
-            tag: inCenter ? 'blockedMiddle' : 'bump',
-          });
+      // Soft collision with overtakers / slow walker (skipped inside grey safe zone)
+      if (!inSafe) {
+        for (const npc of rt.npcs) {
+          if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
+            if (inCenter) rt.blockedMiddle = true;
+            applySoftInfraction(rt, engineApi, {
+              hpPenalty: 18,
+              scorePenalty: 12,
+              message: inCenter ? '擋住後面啲人趕時間呀！' : '小心唔好撞到人！',
+              calloutX: player.x,
+              calloutY: player.y - 36,
+              tag: inCenter ? 'blockedMiddle' : 'bump',
+            });
+          }
         }
       }
 
@@ -943,53 +1007,117 @@ export const SCENARIOS = [
       };
     },
     render(ctx, rt, player, time, callouts) {
+      const inSafe = isInSafeZone(this.safeZone, player);
+      const activeBottom = this.safeZone.yMin;
+      const wallL = 120;
+      const wallR = 360;
+
+      // Background concrete area outside the narrow 3-person walkway
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, ARENA.GOAL_Y, ARENA.W, ARENA.H - ARENA.GOAL_Y);
+
+      // Floor tiles only inside the narrow corridor [120, 360]
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wallL, ARENA.GOAL_Y, wallR - wallL, ARENA.H - ARENA.GOAL_Y);
+      ctx.clip();
       drawFloorTiles(ctx, '#f1f5f9', '#cbd5e1');
 
-      // Left safe lane (< 185) and Right safe lane (> 295)
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
-      ctx.fillRect(26, ARENA.GOAL_Y, 159, ARENA.H - ARENA.GOAL_Y);
-      ctx.fillRect(295, ARENA.GOAL_Y, ARENA.W - 26 - 295, ARENA.H - ARENA.GOAL_Y);
+      // Left safe lane [120, 200] and Right safe lane [280, 360]
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+      ctx.fillRect(wallL, ARENA.GOAL_Y, 80, activeBottom - ARENA.GOAL_Y);
+      ctx.fillRect(280, ARENA.GOAL_Y, 80, activeBottom - ARENA.GOAL_Y);
 
-      // Center lane highlight (185..295)
-      const inCenter = player.x >= 185 && player.x <= 295;
+      // Center lane highlight [200, 280]
+      const inCenter = !inSafe && player.x >= 200 && player.x <= 280;
       ctx.fillStyle =
         rt.centerLingerTime > 0.9 && inCenter
-          ? 'rgba(239, 68, 68, 0.2)'
-          : 'rgba(245, 158, 11, 0.15)';
-      ctx.fillRect(185, ARENA.GOAL_Y, 110, ARENA.H - ARENA.GOAL_Y);
+          ? 'rgba(239, 68, 68, 0.24)'
+          : 'rgba(245, 158, 11, 0.18)';
+      ctx.fillRect(200, ARENA.GOAL_Y, 80, activeBottom - ARENA.GOAL_Y);
+      ctx.restore();
 
-      drawCorridorWalls(ctx, '#94a3b8', '#94a3b8');
+      drawSafeStartZone(ctx, this.safeZone, inSafe);
 
-      // 3-lane dividers at x = 185 and x = 295
+      // Thick concrete side barriers / railings with subtle diagonal stripes
       ctx.save();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, ARENA.GOAL_Y, wallL, ARENA.H - ARENA.GOAL_Y);
+      ctx.fillRect(wallR, ARENA.GOAL_Y, ARENA.W - wallR, ARENA.H - ARENA.GOAL_Y);
+
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.22)';
+      ctx.lineWidth = 6;
+      for (let y = ARENA.GOAL_Y - 20; y < ARENA.H + 40; y += 34) {
+        ctx.beginPath();
+        ctx.moveTo(10, y);
+        ctx.lineTo(wallL - 10, y + 28);
+        ctx.moveTo(wallR + 10, y);
+        ctx.lineTo(ARENA.W - 10, y + 28);
+        ctx.stroke();
+      }
+
+      // Crisp inner railing edges
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(wallL, ARENA.GOAL_Y);
+      ctx.lineTo(wallL, ARENA.H);
+      ctx.moveTo(wallR, ARENA.GOAL_Y);
+      ctx.lineTo(wallR, ARENA.H);
+      ctx.stroke();
+
+      // Side barrier labels
+      ctx.font = 'bold 12px "Noto Sans HK", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0f172a';
+      roundRectPath(ctx, 14, 300, 92, 46, 8);
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#475569';
+      ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillText('🚧 窄路欄杆', 60, 315);
+      ctx.fillText('得 3 個身位闊', 60, 333);
+
+      roundRectPath(ctx, 374, 300, 92, 46, 8);
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = '#475569';
+      ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillText('🚧 窄路欄杆', 420, 315);
+      ctx.fillText('得 3 個身位闊', 420, 333);
+
+      // 3-lane dividers at x = 200 and x = 280
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 2.5;
       ctx.setLineDash([12, 10]);
-      for (const lx of [185, 295]) {
+      for (const lx of [200, 280]) {
         ctx.beginPath();
         ctx.moveTo(lx, ARENA.GOAL_Y);
-        ctx.lineTo(lx, ARENA.H);
+        ctx.lineTo(lx, activeBottom);
         ctx.stroke();
       }
       ctx.setLineDash([]);
 
       // Lane labels
       ctx.font = 'bold 12px "Noto Sans HK", sans-serif';
-      ctx.textAlign = 'center';
       ctx.fillStyle = '#065f46';
-      ctx.fillText('左線（安全）', 105, 96);
+      ctx.fillText('靠左', 160, 96);
       ctx.fillStyle = '#b45309';
-      ctx.fillText('中線（易擋路）', 240, 96);
+      ctx.fillText('中線(擋路)', 240, 96);
       ctx.fillStyle = '#065f46';
-      ctx.fillText('右線（安全）', 375, 96);
+      ctx.fillText('靠右', 320, 96);
 
       // Center linger meter when standing in center
       if (inCenter && rt.centerLingerTime > 0.1) {
         const pct = clamp(rt.centerLingerTime / 0.9, 0, 1);
-        roundRectPath(ctx, 185 + 10, player.y + 26, 90, 8, 4);
+        roundRectPath(ctx, 198, player.y + 26, 84, 8, 4);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
         ctx.fill();
-        roundRectPath(ctx, 185 + 10, player.y + 26, 90 * pct, 8, 4);
+        roundRectPath(ctx, 198, player.y + 26, 84 * pct, 8, 4);
         ctx.fillStyle = pct >= 1 ? '#ef4444' : '#f59e0b';
         ctx.fill();
       }
@@ -1000,7 +1128,7 @@ export const SCENARIOS = [
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
       }
-      drawPlayer(ctx, player, time);
+      drawPlayer(ctx, player, time, inSafe);
       drawCallouts(ctx, callouts);
     },
   },
@@ -1013,7 +1141,8 @@ export const SCENARIOS = [
     title: 'S 形／非直線行路',
     subtitle: '唔好一邊睇電話一邊左擺右擺，行條直線咁難咩？',
     hint: '沿中間直路通道 [198, 282] 筆直向上行到尾',
-    spawn: { x: 240, y: 560 },
+    safeZone: { xMin: 26, xMax: 454, yMin: 520, yMax: ARENA.H },
+    spawn: { x: 240, y: 568 },
     createRuntime() {
       return {
         scenarioId: 's_curve',
@@ -1084,56 +1213,60 @@ export const SCENARIOS = [
     update(rt, player, dt, _time, engineApi) {
       rt.cooldown = Math.max(0, rt.cooldown - dt);
 
+      const inSafe = isInSafeZone(this.safeZone, player);
+
       // Record breadcrumb trail for satirical S-curve feedback
-      const lastPt = rt.trail[rt.trail.length - 1];
-      if (!lastPt || dist(lastPt.x, lastPt.y, player.x, player.y) > 8) {
-        rt.trail.push({ x: player.x, y: player.y });
-        if (rt.trail.length > 90) rt.trail.shift();
-      }
-
-      // Detect sharp lateral reversals
-      if (Math.abs(player.vx) > 35) {
-        const sign = Math.sign(player.vx);
-        if (rt.lastVxSign !== 0 && sign !== rt.lastVxSign && Math.abs(player.x - rt.lastSwingX) >= 12) {
-          rt.weaveCount += 1;
-          rt.lastSwingX = player.x;
-        } else if (rt.lastVxSign === 0) {
-          rt.lastSwingX = player.x;
+      if (!inSafe) {
+        const lastPt = rt.trail[rt.trail.length - 1];
+        if (!lastPt || dist(lastPt.x, lastPt.y, player.x, player.y) > 8) {
+          rt.trail.push({ x: player.x, y: player.y });
+          if (rt.trail.length > 90) rt.trail.shift();
         }
-        rt.lastVxSign = sign;
+
+        // Detect sharp lateral reversals
+        if (Math.abs(player.vx) > 35) {
+          const sign = Math.sign(player.vx);
+          if (rt.lastVxSign !== 0 && sign !== rt.lastVxSign && Math.abs(player.x - rt.lastSwingX) >= 12) {
+            rt.weaveCount += 1;
+            rt.lastSwingX = player.x;
+          } else if (rt.lastVxSign === 0) {
+            rt.lastSwingX = player.x;
+          }
+          rt.lastVxSign = sign;
+        }
+
+        const outOfCorridor = Math.abs(player.x - 240) > 42; // outside [198, 282]
+        if (outOfCorridor) {
+          rt.outOfCorridorTime += dt;
+          applySoftInfraction(rt, engineApi, {
+            hpPenalty: 22,
+            scorePenalty: 14,
+            message: '行路定跳華爾滋呀？S 形飄移！',
+            calloutX: player.x,
+            calloutY: player.y - 36,
+            tag: 'sWeave',
+            sound: 'warning',
+          });
+        } else if (rt.weaveCount >= 3) {
+          applySoftInfraction(rt, engineApi, {
+            hpPenalty: 22,
+            scorePenalty: 14,
+            message: '唔好掛住睇手機蛇形行路！',
+            calloutX: player.x,
+            calloutY: player.y - 36,
+            tag: 'sWeave',
+            sound: 'warning',
+          });
+        }
       }
 
-      const outOfCorridor = Math.abs(player.x - 240) > 42; // outside [198, 282]
-      if (outOfCorridor) {
-        rt.outOfCorridorTime += dt;
-        applySoftInfraction(rt, engineApi, {
-          hpPenalty: 22,
-          scorePenalty: 14,
-          message: '行路定跳華爾滋呀？S 形飄移！',
-          calloutX: player.x,
-          calloutY: player.y - 36,
-          tag: 'sWeave',
-          sound: 'warning',
-        });
-      } else if (rt.weaveCount >= 3) {
-        applySoftInfraction(rt, engineApi, {
-          hpPenalty: 22,
-          scorePenalty: 14,
-          message: '唔好掛住睇手機蛇形行路！',
-          calloutX: player.x,
-          calloutY: player.y - 36,
-          tag: 'sWeave',
-          sound: 'warning',
-        });
-      }
-
-      // Move flankers along outer walkways
+      // Move flankers along outer walkways (kept strictly above grey safe zone)
       for (const npc of rt.npcs) {
         npc.y += npc.vy * dt;
-        if (npc.vy > 0 && npc.y > ARENA.H - 20) npc.y = ARENA.GOAL_Y + 25;
-        if (npc.vy < 0 && npc.y < ARENA.GOAL_Y + 25) npc.y = ARENA.H - 20;
+        if (npc.vy > 0 && npc.y > 502) npc.y = ARENA.GOAL_Y + 25;
+        if (npc.vy < 0 && npc.y < ARENA.GOAL_Y + 25) npc.y = 502;
 
-        if (dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
+        if (!inSafe && dist(player.x, player.y, npc.x, npc.y) < ARENA.PLAYER_RADIUS + npc.radius) {
           npc.angry = true;
           npc.label = '行直線啦！';
           rt.weaveCount += 1;
@@ -1159,18 +1292,21 @@ export const SCENARIOS = [
       };
     },
     render(ctx, rt, player, time, callouts) {
+      const inSafe = isInSafeZone(this.safeZone, player);
+      const activeBottom = this.safeZone.yMin;
       drawFloorTiles(ctx, '#f8fafc', '#e2e8f0');
 
       // Outer danger/flank zones
       ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
-      ctx.fillRect(26, ARENA.GOAL_Y, 172, ARENA.H - ARENA.GOAL_Y);
-      ctx.fillRect(282, ARENA.GOAL_Y, ARENA.W - 26 - 282, ARENA.H - ARENA.GOAL_Y);
+      ctx.fillRect(26, ARENA.GOAL_Y, 172, activeBottom - ARENA.GOAL_Y);
+      ctx.fillRect(282, ARENA.GOAL_Y, ARENA.W - 26 - 282, activeBottom - ARENA.GOAL_Y);
 
       // Straight corridor [198, 282]
-      const out = Math.abs(player.x - 240) > 42;
+      const out = !inSafe && Math.abs(player.x - 240) > 42;
       ctx.fillStyle = out ? 'rgba(254, 226, 226, 0.7)' : 'rgba(209, 250, 229, 0.65)';
-      ctx.fillRect(198, ARENA.GOAL_Y, 84, ARENA.H - ARENA.GOAL_Y);
+      ctx.fillRect(198, ARENA.GOAL_Y, 84, activeBottom - ARENA.GOAL_Y);
 
+      drawSafeStartZone(ctx, this.safeZone, inSafe);
       drawCorridorWalls(ctx, '#94a3b8', '#94a3b8');
 
       // Corridor borders & center guide line
@@ -1179,9 +1315,9 @@ export const SCENARIOS = [
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(198, ARENA.GOAL_Y);
-      ctx.lineTo(198, ARENA.H);
+      ctx.lineTo(198, activeBottom);
       ctx.moveTo(282, ARENA.GOAL_Y);
-      ctx.lineTo(282, ARENA.H);
+      ctx.lineTo(282, activeBottom);
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(5, 150, 105, 0.45)';
@@ -1189,7 +1325,7 @@ export const SCENARIOS = [
       ctx.setLineDash([10, 10]);
       ctx.beginPath();
       ctx.moveTo(240, ARENA.GOAL_Y);
-      ctx.lineTo(240, ARENA.H);
+      ctx.lineTo(240, activeBottom);
       ctx.stroke();
       ctx.setLineDash([]);
 
@@ -1228,7 +1364,7 @@ export const SCENARIOS = [
       for (const npc of rt.npcs) {
         drawPedestrian(ctx, npc, time);
       }
-      drawPlayer(ctx, player, time);
+      drawPlayer(ctx, player, time, inSafe);
       drawCallouts(ctx, callouts);
     },
   },

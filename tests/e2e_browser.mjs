@@ -588,12 +588,13 @@ async function runTests() {
       return [0, -1];
     }, badRunLog);
 
-    // Stage 3 (middle_blocker): stay in center (x ~ 240) for > 1.2s, then walk up in center
+    // Stage 3 (middle_blocker): leave grey safe zone (y < 490), stay in center (x ~ 240) for > 1.2s, then walk up in center
     assert(snap.stageId === "middle_blocker" || snap.stageIndex === 2, `Expected Stage 3 middle_blocker, got ${snap.stageId}`);
     snap = await driveStage(cdp, 2, (s, elapsedMs) => {
       const dx = 240 - s.player.x;
       const ix = Math.abs(dx) > 6 ? Math.sign(dx) * 0.5 : 0;
-      if (elapsedMs < 1500) return [ix, 0];
+      if (s.player.y >= 490) return [ix, -1];
+      if (elapsedMs < 1900) return [ix, 0];
       return [ix, -1];
     }, badRunLog);
 
